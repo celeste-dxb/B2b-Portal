@@ -424,6 +424,7 @@ interface CelesteContextType {
       bookingsPath?: string;
       apiKey?: string;
       secretKey?: string;
+      octoToken?: string;
       webhookSecret?: string;
       supplierId?: string;
       environment?: 'Production' | 'Sandbox';
@@ -4755,7 +4756,10 @@ Sitemap: https://celesteholidays.ae/sitemap.xml
           needsCredentials: Boolean(sc.needsCredentials),
           lastError: sc.lastError,
           latencyMs: typeof sc.latencyMs === 'number' ? sc.latencyMs : next[idx]?.latencyMs || 0,
-          webhookPath: sc.webhookPath || next[idx]?.webhookPath
+          webhookPath: sc.webhookPath || next[idx]?.webhookPath,
+          octoConfigured: sc.octoConfigured !== undefined ? Boolean(sc.octoConfigured) : next[idx]?.octoConfigured,
+          octoSource: sc.octoSource || next[idx]?.octoSource,
+          octoTokenPreview: sc.octoTokenPreview !== undefined ? sc.octoTokenPreview : next[idx]?.octoTokenPreview
         };
         if (idx >= 0) {
           next[idx] = { ...next[idx], ...mappedFields };
@@ -4812,6 +4816,7 @@ Sitemap: https://celesteholidays.ae/sitemap.xml
       bookingsPath?: string;
       apiKey?: string;
       secretKey?: string;
+      octoToken?: string;
       webhookSecret?: string;
       supplierId?: string;
       environment?: 'Production' | 'Sandbox';

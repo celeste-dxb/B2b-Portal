@@ -1972,6 +1972,7 @@ interface StoredOtaCredential {
   bookingsPath?: string;
   apiKey: string;
   secretKey: string;
+  octoToken?: string;
   webhookSecret: string;
   supplierId: string;
   environment: 'Production' | 'Sandbox';
@@ -2200,6 +2201,7 @@ function loadOtaVaultFromDisk(): void {
             ...item,
             apiKey: typeof item.apiKey === 'string' ? item.apiKey : '',
             secretKey: typeof item.secretKey === 'string' ? item.secretKey : '',
+            octoToken: typeof item.octoToken === 'string' ? item.octoToken : '',
             webhookSecret: typeof item.webhookSecret === 'string' ? item.webhookSecret : ''
           });
         }
@@ -2251,6 +2253,21 @@ function getEffectiveBokunCredentials(): {
   return { accessKey: '', secretKey: '', source: 'none' };
 }
 
+function getEffectiveBokunOctoToken(): {
+  token: string;
+  source: 'portal' | 'env' | 'none';
+} {
+  const vaultBokun = otaVault.get('ota-bokun');
+  if (vaultBokun?.octoToken && vaultBokun.octoToken.trim()) {
+    return { token: vaultBokun.octoToken.trim(), source: 'portal' };
+  }
+  const envToken = (process.env.BOKUN_OCTO_TOKEN || '').trim();
+  if (envToken) {
+    return { token: envToken, source: 'env' };
+  }
+  return { token: '', source: 'none' };
+}
+
 function getEffectiveBokunBaseUrl(): string {
   const vaultBokun = otaVault.get('ota-bokun');
   return resolveAllowedBokunBaseUrl(vaultBokun?.baseUrl) || 'https://api.bokun.io';
@@ -2258,6 +2275,7 @@ function getEffectiveBokunBaseUrl(): string {
 
 app.get('/api/bokun/credentials/status', requireSuperAdmin, (_req: Request, res: Response) => {
   const creds = getEffectiveBokunCredentials();
+  const octo = getEffectiveBokunOctoToken();
   const vaultBokun = otaVault.get('ota-bokun');
   return res.json({
     ok: true,
@@ -2265,6 +2283,9 @@ app.get('/api/bokun/credentials/status', requireSuperAdmin, (_req: Request, res:
     source: creds.source,
     accessKeyPreview: creds.accessKey ? maskBokunAccessKey(creds.accessKey) : null,
     hasSecretKey: Boolean(creds.secretKey),
+    octoConfigured: octo.source !== 'none',
+    octoSource: octo.source,
+    octoTokenPreview: octo.token ? maskBokunAccessKey(octo.token) : null,
     baseUrl: getEffectiveBokunBaseUrl(),
     needsCredentials: Boolean(vaultBokun?.needsCredentials)
   });
@@ -2355,6 +2376,336 @@ app.delete('/api/bokun/credentials', requireSuperAdmin, (_req: Request, res: Res
     hasSecretKey: Boolean(creds.secretKey),
     baseUrl: getEffectiveBokunBaseUrl()
   });
+});
+
+// ---------------------------------------------------------------------------
+// BÓKUN OCTO API (/octo/v1) — BEARER TOKEN VAULT & RESELLER PROXY ROUTES
+// ---------------------------------------------------------------------------
+const OCTO_DEFAULT_CAPABILITIES = 'octo/pricing,octo/pickups,octo/offers';
+
+async function callBokunOctoEndpoint(params: {
+  baseUrl: string;
+  method: 'GET' | 'POST' | 'PATCH';
+  requestPath: string;
+  bodyObj?: Record<string, unknown>;
+  capabilities?: string;
+}) {
+  const octo = getEffectiveBokunOctoToken();
+  if (!octo.token) {
+    return {
+      ok: false as const,
+      httpErrorStatus: 503,
+      error: 'Bókun OCTO token is not configured. Save your OCTO token in the portal vault or set BOKUN_OCTO_TOKEN on the server.'
+    };
+  }
+
+  const startedAt = Date.now();
+  const targetUrl = `${params.baseUrl}${params.requestPath}`;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${octo.token}`,
+    Accept: 'application/json',
+    'Octo-Capabilities': params.capabilities || OCTO_DEFAULT_CAPABILITIES
+  };
+  if (params.method !== 'GET') {
+    headers['Content-Type'] = 'application/json;charset=UTF-8';
+  }
+
+  const upstreamRes = await fetch(targetUrl, {
+    method: params.method,
+    headers,
+    body: params.method !== 'GET' ? JSON.stringify(params.bodyObj || {}) : undefined,
+    signal: AbortSignal.timeout(20000)
+  });
+
+  const durationMs = Date.now() - startedAt;
+  const rawText = await upstreamRes.text();
+  let parsedBody: unknown = rawText;
+  try {
+    parsedBody = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    parsedBody = rawText;
+  }
+
+  return {
+    ok: true as const,
+    upstreamStatus: upstreamRes.status,
+    upstreamStatusText: upstreamRes.statusText,
+    method: params.method,
+    baseUrl: params.baseUrl,
+    path: params.requestPath,
+    durationMs,
+    contentType: upstreamRes.headers.get('content-type') || 'application/json',
+    body: parsedBody
+  };
+}
+
+app.get('/api/bokun/octo/credentials/status', requireSuperAdmin, (_req: Request, res: Response) => {
+  const octo = getEffectiveBokunOctoToken();
+  return res.json({
+    ok: true,
+    configured: octo.source !== 'none',
+    source: octo.source,
+    tokenPreview: octo.token ? maskBokunAccessKey(octo.token) : null,
+    baseUrl: getEffectiveBokunBaseUrl()
+  });
+});
+
+app.post('/api/bokun/octo/credentials', requireSuperAdmin, (req: Request, res: Response) => {
+  const rawToken = typeof req.body?.octoToken === 'string' ? req.body.octoToken.trim() : '';
+  const requestedBaseUrl = req.body?.baseUrl
+    ? resolveAllowedBokunBaseUrl(req.body.baseUrl)
+    : getEffectiveBokunBaseUrl();
+
+  if (req.body?.baseUrl && !requestedBaseUrl) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Invalid Bókun base URL. Only https://api.bokun.io or https://api.bokuntest.com are allowed.'
+    });
+  }
+
+  if (!rawToken || rawToken.length < 8) {
+    return res.status(400).json({
+      ok: false,
+      error: 'A valid Bókun OCTO Bearer token is required (at least 8 characters).'
+    });
+  }
+
+  if (rawToken.length > 2048 || /\s/.test(rawToken)) {
+    return res.status(400).json({
+      ok: false,
+      error: 'OCTO token format is invalid or exceeds maximum length.'
+    });
+  }
+
+  const prev = otaVault.get('ota-bokun');
+  const nextBaseUrl = requestedBaseUrl || prev?.baseUrl || 'https://api.bokun.io';
+  otaVault.set('ota-bokun', {
+    ...(prev || {
+      channelId: 'ota-bokun',
+      name: 'Bokun',
+      partnerName: 'Bókun Channel Distribution Engine',
+      supplierId: 'CEL-DXB-9842',
+      commissionRate: '15%',
+      syncFrequency: 'Real-time Webhook',
+      apiKey: '',
+      secretKey: '',
+      webhookSecret: '',
+      autoSyncEnabled: true,
+      syncIntervalSec: 45,
+      status: 'Operational'
+    }),
+    baseUrl: nextBaseUrl,
+    environment: nextBaseUrl === 'https://api.bokuntest.com' ? 'Sandbox' : 'Production',
+    octoToken: rawToken,
+    updatedAt: new Date().toISOString()
+  });
+  saveOtaVaultToDisk();
+
+  return res.json({
+    ok: true,
+    configured: true,
+    source: 'portal',
+    tokenPreview: maskBokunAccessKey(rawToken),
+    baseUrl: nextBaseUrl
+  });
+});
+
+app.delete('/api/bokun/octo/credentials', requireSuperAdmin, (_req: Request, res: Response) => {
+  const prev = otaVault.get('ota-bokun');
+  if (prev) {
+    otaVault.set('ota-bokun', {
+      ...prev,
+      octoToken: '',
+      updatedAt: new Date().toISOString()
+    });
+    saveOtaVaultToDisk();
+  }
+  const octo = getEffectiveBokunOctoToken();
+  return res.json({
+    ok: true,
+    configured: octo.source !== 'none',
+    source: octo.source,
+    tokenPreview: octo.token ? maskBokunAccessKey(octo.token) : null,
+    baseUrl: getEffectiveBokunBaseUrl()
+  });
+});
+
+app.post('/api/bokun/octo/products', requireSuperAdmin, async (req: Request, res: Response) => {
+  const allowedBaseUrl = resolveAllowedBokunBaseUrl(req.body?.baseUrl || getEffectiveBokunBaseUrl());
+  if (!allowedBaseUrl) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Invalid Bókun base URL. Only https://api.bokun.io or https://api.bokuntest.com are allowed.'
+    });
+  }
+
+  try {
+    const result = await callBokunOctoEndpoint({
+      baseUrl: allowedBaseUrl,
+      method: 'GET',
+      requestPath: '/octo/v1/products'
+    });
+    if (!result.ok) {
+      return res.status(result.httpErrorStatus).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(502).json({
+      ok: false,
+      error: err?.message || 'Failed to connect to Bókun OCTO products endpoint.'
+    });
+  }
+});
+
+app.post('/api/bokun/octo/availability', requireSuperAdmin, async (req: Request, res: Response) => {
+  const allowedBaseUrl = resolveAllowedBokunBaseUrl(req.body?.baseUrl || getEffectiveBokunBaseUrl());
+  if (!allowedBaseUrl) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Invalid Bókun base URL. Only https://api.bokun.io or https://api.bokuntest.com are allowed.'
+    });
+  }
+
+  const productId = typeof req.body?.productId === 'string' ? req.body.productId.trim() : '';
+  const optionId = typeof req.body?.optionId === 'string' ? req.body.optionId.trim() : '';
+  const localDateStart = typeof req.body?.localDateStart === 'string' ? req.body.localDateStart.trim() : '';
+  const localDateEnd = typeof req.body?.localDateEnd === 'string' ? req.body.localDateEnd.trim() : '';
+
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(productId)) {
+    return res.status(400).json({ ok: false, error: 'A valid OCTO productId is required.' });
+  }
+  if (!isValidIsoDateOnly(localDateStart) || !isValidIsoDateOnly(localDateEnd)) {
+    return res.status(400).json({ ok: false, error: 'localDateStart and localDateEnd must use YYYY-MM-DD format.' });
+  }
+
+  const payload: Record<string, unknown> = {
+    productId,
+    localDateStart,
+    localDateEnd
+  };
+  if (optionId && /^[a-zA-Z0-9_-]{1,80}$/.test(optionId)) {
+    payload.optionId = optionId;
+  }
+  if (Array.isArray(req.body?.units)) {
+    payload.units = req.body.units;
+  }
+
+  try {
+    const result = await callBokunOctoEndpoint({
+      baseUrl: allowedBaseUrl,
+      method: 'POST',
+      requestPath: '/octo/v1/availability',
+      bodyObj: payload
+    });
+    if (!result.ok) {
+      return res.status(result.httpErrorStatus).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(502).json({
+      ok: false,
+      error: err?.message || 'Failed to connect to Bókun OCTO availability endpoint.'
+    });
+  }
+});
+
+app.post('/api/bokun/octo/bookings', requireSuperAdmin, async (req: Request, res: Response) => {
+  const allowedBaseUrl = resolveAllowedBokunBaseUrl(req.body?.baseUrl || getEffectiveBokunBaseUrl());
+  if (!allowedBaseUrl) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Invalid Bókun base URL. Only https://api.bokun.io or https://api.bokuntest.com are allowed.'
+    });
+  }
+
+  const bookingPayload = req.body?.body;
+  if (!bookingPayload || typeof bookingPayload !== 'object' || Array.isArray(bookingPayload)) {
+    return res.status(400).json({ ok: false, error: 'Booking body must be a valid JSON object.' });
+  }
+
+  try {
+    const result = await callBokunOctoEndpoint({
+      baseUrl: allowedBaseUrl,
+      method: 'POST',
+      requestPath: '/octo/v1/bookings',
+      bodyObj: bookingPayload as Record<string, unknown>
+    });
+    if (!result.ok) {
+      return res.status(result.httpErrorStatus).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(502).json({
+      ok: false,
+      error: err?.message || 'Failed to create Bókun OCTO booking hold.'
+    });
+  }
+});
+
+app.post('/api/bokun/octo/bookings/:uuid/confirm', requireSuperAdmin, async (req: Request, res: Response) => {
+  const allowedBaseUrl = resolveAllowedBokunBaseUrl(req.body?.baseUrl || getEffectiveBokunBaseUrl());
+  const uuid = String(req.params.uuid || '').trim();
+  if (!allowedBaseUrl) {
+    return res.status(400).json({ ok: false, error: 'Invalid Bókun base URL.' });
+  }
+  if (!/^[a-zA-Z0-9_-]{6,80}$/.test(uuid)) {
+    return res.status(400).json({ ok: false, error: 'Invalid OCTO booking UUID.' });
+  }
+
+  try {
+    const bodyObj =
+      req.body?.body && typeof req.body.body === 'object' && !Array.isArray(req.body.body)
+        ? (req.body.body as Record<string, unknown>)
+        : {};
+    const result = await callBokunOctoEndpoint({
+      baseUrl: allowedBaseUrl,
+      method: 'POST',
+      requestPath: `/octo/v1/bookings/${encodeURIComponent(uuid)}/confirm`,
+      bodyObj
+    });
+    if (!result.ok) {
+      return res.status(result.httpErrorStatus).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(502).json({
+      ok: false,
+      error: err?.message || 'Failed to confirm Bókun OCTO booking.'
+    });
+  }
+});
+
+app.post('/api/bokun/octo/bookings/:uuid/cancel', requireSuperAdmin, async (req: Request, res: Response) => {
+  const allowedBaseUrl = resolveAllowedBokunBaseUrl(req.body?.baseUrl || getEffectiveBokunBaseUrl());
+  const uuid = String(req.params.uuid || '').trim();
+  if (!allowedBaseUrl) {
+    return res.status(400).json({ ok: false, error: 'Invalid Bókun base URL.' });
+  }
+  if (!/^[a-zA-Z0-9_-]{6,80}$/.test(uuid)) {
+    return res.status(400).json({ ok: false, error: 'Invalid OCTO booking UUID.' });
+  }
+
+  try {
+    const bodyObj =
+      req.body?.body && typeof req.body.body === 'object' && !Array.isArray(req.body.body)
+        ? (req.body.body as Record<string, unknown>)
+        : {};
+    const result = await callBokunOctoEndpoint({
+      baseUrl: allowedBaseUrl,
+      method: 'POST',
+      requestPath: `/octo/v1/bookings/${encodeURIComponent(uuid)}/cancel`,
+      bodyObj
+    });
+    if (!result.ok) {
+      return res.status(result.httpErrorStatus).json({ ok: false, error: result.error });
+    }
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(502).json({
+      ok: false,
+      error: err?.message || 'Failed to cancel Bókun OCTO booking.'
+    });
+  }
 });
 
 async function callBokunReadOnlyEndpoint(params: {
@@ -3657,6 +4008,13 @@ function toSafeChannelStatusDto(entry: StoredOtaCredential) {
     apiKeyPreview: previewKey ? maskBokunAccessKey(previewKey) : null,
     hasSecretKey: isBokun ? Boolean(bokunCreds!.secretKey) : Boolean(entry.secretKey),
     hasWebhookSecret: Boolean(entry.webhookSecret),
+    octoConfigured: isBokun ? getEffectiveBokunOctoToken().source !== 'none' : undefined,
+    octoSource: isBokun ? getEffectiveBokunOctoToken().source : undefined,
+    octoTokenPreview: isBokun
+      ? getEffectiveBokunOctoToken().token
+        ? maskBokunAccessKey(getEffectiveBokunOctoToken().token)
+        : null
+      : undefined,
     supplierId: entry.supplierId,
     environment: entry.environment,
     commissionRate: entry.commissionRate,
@@ -4436,10 +4794,15 @@ app.post('/api/ota/credentials/:channelId', requireSuperAdmin, async (req: Reque
 
   const incomingApiKey = typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '';
   const incomingSecretKey = typeof req.body?.secretKey === 'string' ? req.body.secretKey.trim() : '';
+  const incomingOctoToken = typeof req.body?.octoToken === 'string' ? req.body.octoToken.trim() : '';
   const incomingWebhookSecret = typeof req.body?.webhookSecret === 'string' ? req.body.webhookSecret.trim() : '';
 
   const nextApiKey = !isMaskedPreviewInput(incomingApiKey) ? incomingApiKey : prev?.apiKey || '';
   const nextSecretKey = !isMaskedPreviewInput(incomingSecretKey) ? incomingSecretKey : prev?.secretKey || '';
+  const nextOctoToken =
+    isBokun && incomingOctoToken && !isMaskedPreviewInput(incomingOctoToken)
+      ? incomingOctoToken
+      : prev?.octoToken || '';
   const nextWebhookSecret = !isMaskedPreviewInput(incomingWebhookSecret)
     ? incomingWebhookSecret
     : prev?.webhookSecret || '';
@@ -4456,6 +4819,7 @@ app.post('/api/ota/credentials/:channelId', requireSuperAdmin, async (req: Reque
     bookingsPath: sanitizeSafeRelativePath(req.body?.bookingsPath, prev?.bookingsPath || '/bookings'),
     apiKey: nextApiKey,
     secretKey: nextSecretKey,
+    octoToken: nextOctoToken,
     webhookSecret: nextWebhookSecret,
     supplierId:
       typeof req.body?.supplierId === 'string' && req.body.supplierId.trim()

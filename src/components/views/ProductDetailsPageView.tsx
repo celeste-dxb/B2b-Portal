@@ -942,9 +942,26 @@ export const ProductDetailsPageView: React.FC<ProductDetailsPageViewProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="font-bold text-slate-900 block">Cancellation & Refund Policy:</span>
+                  <span className="font-bold text-slate-900 block">Cancellation &amp; Refund Policy:</span>
                   <p className="text-slate-600 font-normal leading-relaxed">
-                    {product.cancellationPolicy} In the event of adverse weather or Coast Guard marine advisories, guests may reschedule to any alternate departure date or receive a 100% full refund immediately.
+                    {product.cancellationPolicy} In the event of adverse weather or Coast Guard marine advisories, guests may reschedule to any alternate departure date or receive a 100% full refund immediately. Review our full{' '}
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('return-policy')}
+                      className="text-[#0047b3] hover:underline font-medium cursor-pointer"
+                    >
+                      Return &amp; Refund Policy
+                    </button>{' '}
+                    or visit{' '}
+                    <a
+                      href="https://celestecruise.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#0047b3] hover:underline font-medium"
+                    >
+                      https://celestecruise.com
+                    </a>
+                    .
                   </p>
                 </div>
               </div>
@@ -1820,7 +1837,36 @@ export const ProductDetailsPageView: React.FC<ProductDetailsPageViewProps> = ({
                     <span>Authorize & Confirm Booking (AED {totalAmountAED})</span>
                   </button>
                   <p className="text-[10px] text-center text-slate-500 mt-2 font-light">
-                    By confirming, you agree to Celeste Holidays LLC tour terms and free 24-hour cancellation guarantee.
+                    By confirming, you agree to Celeste Holidays LLC{' '}
+                    <a
+                      href="#/terms-and-conditions"
+                      className="text-[#0047b3] hover:underline font-medium"
+                    >
+                      Terms &amp; Conditions
+                    </a>
+                    ,{' '}
+                    <a
+                      href="#/privacy-policy"
+                      className="text-[#0047b3] hover:underline font-medium"
+                    >
+                      Privacy Policy
+                    </a>
+                    , and{' '}
+                    <a
+                      href="#/return-policy"
+                      className="text-[#0047b3] hover:underline font-medium"
+                    >
+                      Return Policy
+                    </a>{' '}
+                    (<a
+                      href="https://celestecruise.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#0047b3] hover:underline font-medium"
+                    >
+                      celestecruise.com
+                    </a>
+                    ).
                   </p>
                 </div>
               </form>
@@ -1968,7 +2014,41 @@ export const ProductDetailsPageView: React.FC<ProductDetailsPageViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-4 text-xs">
+          <div className="flex flex-wrap items-center justify-center md:justify-end gap-4 text-xs">
+            <a
+              href="https://celestecruise.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#00388f] transition text-[#0047b3] font-semibold inline-flex items-center gap-1"
+            >
+              <span>celestecruise.com</span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </a>
+            <span className="text-slate-300">·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate('privacy-policy')}
+              className="hover:text-[#0047b3] transition cursor-pointer text-slate-600 font-medium"
+            >
+              Privacy Policy
+            </button>
+            <span className="text-slate-300">·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate('terms-and-conditions')}
+              className="hover:text-[#0047b3] transition cursor-pointer text-slate-600 font-medium"
+            >
+              Terms &amp; Conditions
+            </button>
+            <span className="text-slate-300">·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate('return-policy')}
+              className="hover:text-[#0047b3] transition cursor-pointer text-slate-600 font-medium"
+            >
+              Return Policy
+            </button>
+            <span className="text-slate-300">·</span>
             <button
               type="button"
               onClick={() => onNavigate('storefront')}

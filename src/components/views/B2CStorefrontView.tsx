@@ -58,6 +58,7 @@ import { AboutUsView } from './storefront/AboutUsView';
 import { WhyUsView } from './storefront/WhyUsView';
 import { ContactView } from './storefront/ContactView';
 import { FaqsView } from './storefront/FaqsView';
+import { LegalPolicyView, LegalPolicyType } from './storefront/LegalPolicyView';
 import { EventsView } from './EventsView';
 import { StorefrontHeader } from '../common/StorefrontHeader';
 import { usePageSeo } from '../../utils/usePageSeo';
@@ -677,7 +678,10 @@ export const B2CStorefrontView: React.FC<B2CStorefrontViewProps> = ({
       {(activeNavTab === 'about' ||
         activeNavTab === 'why-us' ||
         activeNavTab === 'contact' ||
-        activeNavTab === 'faqs') && (
+        activeNavTab === 'faqs' ||
+        activeNavTab === 'privacy-policy' ||
+        activeNavTab === 'terms-and-conditions' ||
+        activeNavTab === 'return-policy') && (
         <StorefrontBreadcrumb
           className="bg-white"
           backLabel="Home"
@@ -692,7 +696,13 @@ export const B2CStorefrontView: React.FC<B2CStorefrontViewProps> = ({
                     ? 'Why Choose Celeste'
                     : activeNavTab === 'contact'
                       ? 'Contact Concierge'
-                      : 'Frequently Asked Questions',
+                      : activeNavTab === 'privacy-policy'
+                        ? 'Privacy Policy'
+                        : activeNavTab === 'terms-and-conditions'
+                          ? 'Terms & Conditions'
+                          : activeNavTab === 'return-policy'
+                            ? 'Return & Refund Policy'
+                            : 'Frequently Asked Questions',
             },
           ]}
         />
@@ -721,6 +731,16 @@ export const B2CStorefrontView: React.FC<B2CStorefrontViewProps> = ({
       {activeNavTab === 'faqs' && (
         <FaqsView
           onNavigateToExperiences={() => navigateTab('experiences')}
+          onNavigateToContact={() => navigateTab('contact')}
+        />
+      )}
+
+      {(activeNavTab === 'privacy-policy' ||
+        activeNavTab === 'terms-and-conditions' ||
+        activeNavTab === 'return-policy') && (
+        <LegalPolicyView
+          policyType={activeNavTab as LegalPolicyType}
+          onSelectPolicy={(policy) => navigateTab(policy)}
           onNavigateToContact={() => navigateTab('contact')}
         />
       )}
@@ -2680,6 +2700,15 @@ export const B2CStorefrontView: React.FC<B2CStorefrontViewProps> = ({
                 <div>{whiteLabel.tradeLicenseDisplay || 'DET Commercial License: 884920-DXB'}</div>
                 <div>{whiteLabel.trnDisplay || 'UAE FTA TRN: 100492817200003'}</div>
               </div>
+              <a
+                href="https://celestecruise.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0047b3] hover:text-[#00388f] underline underline-offset-2 pt-1"
+              >
+                <span>https://celestecruise.com</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </a>
             </div>
 
             {/* Col 2: Experiences */}
@@ -2776,23 +2805,77 @@ export const B2CStorefrontView: React.FC<B2CStorefrontViewProps> = ({
           </div>
 
           {/* Bottom Bar & Accepted Cards */}
-          <div className="pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] text-slate-500">
-            <div>
-              © 2026 {whiteLabel.legalEntityName || 'Celeste Holidays LLC'}. All rights reserved. Registered under DTCM Dubai Maritime Authority.
+          <div className="pt-8 border-t border-slate-200 flex flex-col gap-4 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center justify-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 font-medium">
+                <a
+                  href="https://celestecruise.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#0047b3] hover:text-[#00388f] hover:underline inline-flex items-center gap-1"
+                >
+                  <span>celestecruise.com</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+                <span className="text-slate-300">·</span>
+                <a
+                  href="#/privacy-policy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTab('privacy-policy');
+                  }}
+                  className="text-slate-600 hover:text-[#0047b3] transition"
+                >
+                  Privacy Policy
+                </a>
+                <span className="text-slate-300">·</span>
+                <a
+                  href="#/terms-and-conditions"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTab('terms-and-conditions');
+                  }}
+                  className="text-slate-600 hover:text-[#0047b3] transition"
+                >
+                  Terms &amp; Conditions
+                </a>
+                <span className="text-slate-300">·</span>
+                <a
+                  href="#/return-policy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTab('return-policy');
+                  }}
+                  className="text-slate-600 hover:text-[#0047b3] transition"
+                >
+                  Return Policy
+                </a>
+              </div>
+              <div className="flex items-center gap-3 text-[10px] text-slate-500">
+                <span className="flex items-center gap-1 font-mono text-[9px] text-[#0047b3]">
+                  <Lock className="w-3 h-3 text-[#0047b3]" /> 256-Bit SSL Encrypted
+                </span>
+                <span>·</span>
+                <span>Visa</span>
+                <span>·</span>
+                <span>MasterCard</span>
+                <span>·</span>
+                <span>Apple Pay</span>
+                <span>·</span>
+                <span>Stripe UAE</span>
+              </div>
             </div>
 
-            <div className="flex items-center gap-4 text-slate-500">
-              <span className="flex items-center gap-1 font-mono text-[9px] text-[#0047b3]">
-                <Lock className="w-3 h-3 text-[#0047b3]" /> 256-Bit SSL Encrypted
-              </span>
-              <span>·</span>
-              <span>Visa</span>
-              <span>·</span>
-              <span>MasterCard</span>
-              <span>·</span>
-              <span>Apple Pay</span>
-              <span>·</span>
-              <span>Stripe UAE</span>
+            <div className="text-[10px] text-center sm:text-left text-slate-500">
+              © 2026 {whiteLabel.legalEntityName || 'Celeste Holidays LLC'}. All rights reserved. Registered under DTCM Dubai Maritime Authority. Official Website:{' '}
+              <a
+                href="https://celestecruise.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#0047b3] hover:underline font-medium"
+              >
+                https://celestecruise.com
+              </a>
             </div>
           </div>
         </div>

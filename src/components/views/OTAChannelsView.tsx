@@ -92,6 +92,7 @@ export const OTAChannelsView: React.FC = () => {
   const [editReasonBanner, setEditReasonBanner] = useState<string | null>(null);
   const [editApiKeyInput, setEditApiKeyInput] = useState('');
   const [editSecretKeyInput, setEditSecretKeyInput] = useState('');
+  const [editOctoTokenInput, setEditOctoTokenInput] = useState('');
   const [editWebhookSecretInput, setEditWebhookSecretInput] = useState('');
   const [showSecret, setShowSecret] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
@@ -270,6 +271,7 @@ export const OTAChannelsView: React.FC = () => {
       bookingsPath: editingOTA.bookingsPath,
       apiKey: editApiKeyInput.trim() || undefined,
       secretKey: editSecretKeyInput.trim() || undefined,
+      octoToken: editingOTA.id === 'ota-bokun' ? editOctoTokenInput.trim() || undefined : undefined,
       webhookSecret: editWebhookSecretInput.trim() || undefined,
       supplierId: editingOTA.supplierId,
       environment: editingOTA.environment || 'Production',
@@ -290,6 +292,7 @@ export const OTAChannelsView: React.FC = () => {
     setEditingOTA(null);
     setEditApiKeyInput('');
     setEditSecretKeyInput('');
+    setEditOctoTokenInput('');
     setEditWebhookSecretInput('');
     notifySuccess(`Stored ${savedName} API credentials securely in portal vault.`);
 
@@ -1452,6 +1455,33 @@ export const OTAChannelsView: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {editingOTA.id === 'ota-bokun' && (
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block font-semibold text-slate-700 uppercase tracking-wider">
+                      Bókun OCTO Bearer Token (Optional · `/octo/v1`)
+                    </label>
+                    <span className="text-[10px] font-semibold text-[#00388f]">
+                      {editingOTA.octoConfigured
+                        ? `Stored (${editingOTA.octoTokenPreview || '••••'})`
+                        : 'Not set'}
+                    </span>
+                  </div>
+                  <input
+                    type={showSecret ? 'text' : 'password'}
+                    autoComplete="off"
+                    value={editOctoTokenInput}
+                    onChange={(e) => setEditOctoTokenInput(e.target.value)}
+                    placeholder={
+                      editingOTA.octoConfigured
+                        ? 'Stored in encrypted vault — leave blank to keep'
+                        : 'Paste OCTO token key for live availability & bookings'
+                    }
+                    className="w-full bg-[#f4f5f8] border border-slate-300 rounded-[8px] px-3.5 py-2.5 text-slate-900 font-mono text-xs focus:border-[#00388f] outline-none"
+                  />
+                </div>
+              )}
 
               <div className="flex items-center justify-between text-[11px] text-slate-500">
                 <button

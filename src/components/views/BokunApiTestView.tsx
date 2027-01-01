@@ -62,6 +62,9 @@ interface BokunCredentialStatus {
   source: 'portal' | 'session' | 'env' | 'none';
   accessKeyPreview: string | null;
   hasSecretKey: boolean;
+  octoConfigured?: boolean;
+  octoSource?: 'portal' | 'env' | 'none';
+  octoTokenPreview?: string | null;
   baseUrl?: BokunBaseUrl;
 }
 
@@ -110,9 +113,24 @@ export const BokunApiTestView: React.FC = () => {
   const [searchBodyText, setSearchBodyText] = useState<string>(() => createDefaultSearchBody());
   const [searchJsonError, setSearchJsonError] = useState<string | null>(null);
   const [bookingIdInput, setBookingIdInput] = useState<string>('');
-  const [isExecuting, setIsExecuting] = useState<'search' | 'view' | null>(null);
+  const [isExecuting, setIsExecuting] = useState<
+    'search' | 'view' | 'octo_products' | 'octo_availability' | 'octo_hold' | 'octo_confirm' | 'octo_cancel' | null
+  >(null);
   const [lastResult, setLastResult] = useState<BokunCallResult | null>(null);
   const [copiedResponse, setCopiedResponse] = useState(false);
+
+  // Bókun OCTO API (/octo/v1) token + test controls
+  const [octoTokenInput, setOctoTokenInput] = useState('');
+  const [showOctoToken, setShowOctoToken] = useState(false);
+  const [isSavingOctoToken, setIsSavingOctoToken] = useState(false);
+  const [octoError, setOctoError] = useState<string | null>(null);
+  const [octoProductId, setOctoProductId] = useState('');
+  const [octoOptionId, setOctoOptionId] = useState('');
+  const [octoDateStart, setOctoDateStart] = useState(() => formatUtcDateOnly(new Date()));
+  const [octoDateEnd, setOctoDateEnd] = useState(() =>
+    formatUtcDateOnly(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))
+  );
+  const [octoBookingUuid, setOctoBookingUuid] = useState('');
 
   const checkServerAuthStatus = async (tokenOverride?: string | null) => {
     setAuthLoading(true);
@@ -161,6 +179,9 @@ export const BokunApiTestView: React.FC = () => {
           source: data.source || 'none',
           accessKeyPreview: data.accessKeyPreview || null,
           hasSecretKey: Boolean(data.hasSecretKey),
+          octoConfigured: Boolean(data.octoConfigured),
+          octoSource: data.octoSource || 'none',
+          octoTokenPreview: data.octoTokenPreview || null,
           baseUrl: nextBaseUrl
         });
         if (nextBaseUrl) {
@@ -659,6 +680,167 @@ export const BokunApiTestView: React.FC = () => {
     }
   };
 
+  const handleSaveOctoToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOctoError(null);
+    const trimmed = octoTokenInput.trim();
+    if (trimmed.length < 8) {
+      setOctoError('Enter a valid Bókun OCTO Bearer token (at least 8 characters).');
+      return;
+    }
+    if (!serverAdminToken) {
+      notifyError('Server Super Admin authentication required.');
+      return;
+    }
+    setIsSavingOctoToken(true);
+    try {
+      const res = await fetch('/api/bokun/octo/credentials', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${serverAdminToken}`
+        },
+        body: JSON.stringify({ octoToken: trimmed, baseUrl })
+      });
+      const data = await res.json();
+      if (res.status === 401 || res.status === 403) {
+        setServerAdminToken(null);
+        notifyError(data?.error || 'Server authorization rejected.');
+        return;
+      }
+      if (!res.ok || !data?.ok) {
+        setOctoError(data?.error || 'Could not save OCTO token.');
+        return;
+      }
+      setCredentialStatus((prev) => ({
+        configured: prev?.configured ?? false,
+        source: prev?.source ?? 'none',
+        accessKeyPreview: prev?.accessKeyPreview ?? null,
+        hasSecretKey: prev?.hasSecretKey ?? false,
+        baseUrl: data.baseUrl || baseUrl,
+        octoConfigured: true,
+        octoSource: data.source || 'portal',
+        octoTokenPreview: data.tokenPreview || null
+      }));
+      setOctoTokenInput('');
+      setShowOctoToken(false);
+      void refreshOtaCredentialStatus(serverAdminToken);
+      notifySuccess('Bókun OCTO token stored encrypted in the server portal vault.');
+    } catch {
+      setOctoError('Network error while saving OCTO token.');
+    } finally {
+      setIsSavingOctoToken(false);
+    }
+  };
+
+  const handleClearOctoToken = async () => {
+    if (!serverAdminToken) return;
+    setOctoError(null);
+    setIsSavingOctoToken(true);
+    try {
+      const res = await fetch('/api/bokun/octo/credentials', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${serverAdminToken}` }
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setOctoError(data?.error || 'Could not clear OCTO token.');
+        return;
+      }
+      setCredentialStatus((prev) => ({
+        configured: prev?.configured ?? false,
+        source: prev?.source ?? 'none',
+        accessKeyPreview: prev?.accessKeyPreview ?? null,
+        hasSecretKey: prev?.hasSecretKey ?? false,
+        baseUrl: data.baseUrl || baseUrl,
+        octoConfigured: Boolean(data.configured),
+        octoSource: data.source || 'none',
+        octoTokenPreview: data.tokenPreview || null
+      }));
+      void refreshOtaCredentialStatus(serverAdminToken);
+      notifyInfo(
+        data.configured
+          ? 'Portal OCTO token cleared; falling back to server environment token.'
+          : 'Stored OCTO token cleared.'
+      );
+    } catch {
+      setOctoError('Network error clearing OCTO token.');
+    } finally {
+      setIsSavingOctoToken(false);
+    }
+  };
+
+  const runOctoAction = async (
+    action: 'octo_products' | 'octo_availability' | 'octo_confirm' | 'octo_cancel',
+    endpoint: string,
+    payload: Record<string, unknown>,
+    methodLabel: 'GET' | 'POST',
+    displayPath: string
+  ) => {
+    if (!serverAdminToken) {
+      notifyError('Server Super Admin authentication required.');
+      return;
+    }
+    setOctoError(null);
+    setIsExecuting(action);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${serverAdminToken}`
+        },
+        body: JSON.stringify({ baseUrl, ...payload })
+      });
+      const data = await res.json();
+      if (res.status === 401 || res.status === 403) {
+        setServerAdminToken(null);
+        notifyError(data?.error || 'Server authorization rejected.');
+        return;
+      }
+      if (!res.ok) {
+        setLastResult({
+          httpStatus: res.status,
+          httpStatusText: res.statusText || 'Error',
+          method: methodLabel,
+          baseUrl,
+          path: displayPath,
+          body: data,
+          error: data?.error
+        });
+        if (res.status === 503) setOctoError(data?.error || 'Configure your OCTO token first.');
+        return;
+      }
+      setLastResult({
+        httpStatus: data.upstreamStatus,
+        httpStatusText: data.upstreamStatusText || '',
+        method: data.method || methodLabel,
+        baseUrl: data.baseUrl,
+        path: data.path,
+        durationMs: data.durationMs,
+        contentType: data.contentType,
+        body: data.body
+      });
+      if (action === 'octo_products' && Array.isArray(data.body) && data.body[0]?.id && !octoProductId) {
+        setOctoProductId(String(data.body[0].id));
+        const firstOpt = data.body[0]?.options?.[0]?.id;
+        if (firstOpt && !octoOptionId) setOctoOptionId(String(firstOpt));
+      }
+    } catch (err: any) {
+      setLastResult({
+        httpStatus: 0,
+        httpStatusText: 'Network Error',
+        method: methodLabel,
+        baseUrl,
+        path: displayPath,
+        body: { error: err?.message || 'Failed to reach OCTO proxy endpoint.' },
+        error: err?.message
+      });
+    } finally {
+      setIsExecuting(null);
+    }
+  };
+
   const handleCopyResponse = () => {
     if (!formattedResponseText) return;
     navigator.clipboard?.writeText(formattedResponseText);
@@ -1127,6 +1309,200 @@ export const BokunApiTestView: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+
+          {/* Bókun OCTO API (/octo/v1) Bearer Token & Live Availability Panel */}
+          <div className="bg-white border border-slate-200 rounded-[12px] p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Bókun OCTO API (/octo/v1)</h2>
+                <p className="text-[11px] text-slate-500">
+                  Uses your write-only OCTO Bearer token stored in the server portal vault for live availability, products, confirmations, and cancellations.
+                </p>
+              </div>
+              <div
+                className={`px-3 py-1.5 rounded-[6px] border text-xs font-semibold whitespace-nowrap ${
+                  credentialStatus?.octoConfigured
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-amber-50 border-amber-200 text-amber-800'
+                }`}
+              >
+                {credentialStatus?.octoSource === 'portal'
+                  ? `OCTO Vault (${credentialStatus.octoTokenPreview})`
+                  : credentialStatus?.octoSource === 'env'
+                  ? `OCTO Env (${credentialStatus.octoTokenPreview})`
+                  : 'OCTO Token Not Set'}
+              </div>
+            </div>
+
+            {octoError && (
+              <div className="p-3 rounded-[8px] bg-rose-50 border border-rose-200 text-xs font-medium text-rose-800">
+                {octoError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveOctoToken} autoComplete="off" className="flex flex-col md:flex-row gap-3 items-stretch md:items-end">
+              <div className="flex-1 space-y-1">
+                <label htmlFor="bokun-octo-token" className="block text-xs font-semibold text-slate-700">
+                  OCTO Bearer Token
+                </label>
+                <div className="relative">
+                  <input
+                    id="bokun-octo-token"
+                    type={showOctoToken ? 'text' : 'password'}
+                    autoComplete="off"
+                    value={octoTokenInput}
+                    onChange={(e) => setOctoTokenInput(e.target.value)}
+                    placeholder={
+                      credentialStatus?.octoTokenPreview
+                        ? `Replace stored token (${credentialStatus.octoTokenPreview})`
+                        : 'Paste your Bókun OCTO token key'
+                    }
+                    className="w-full pl-3 pr-9 py-2.5 rounded-[8px] border border-slate-200 bg-white font-mono text-xs text-slate-900 focus:outline-none focus:border-[#00388f]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowOctoToken((prev) => !prev)}
+                    aria-label={showOctoToken ? 'Hide OCTO token' : 'Show OCTO token'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showOctoToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {credentialStatus?.octoSource === 'portal' && (
+                  <button
+                    type="button"
+                    disabled={isSavingOctoToken}
+                    onClick={handleClearOctoToken}
+                    className="min-h-[38px] px-3 py-2 rounded-[8px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap"
+                  >
+                    Clear Token
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={isSavingOctoToken || !octoTokenInput.trim()}
+                  className="min-h-[38px] px-4 py-2 rounded-[8px] bg-[#00388f] hover:bg-[#002a6e] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {isSavingOctoToken ? 'Saving...' : 'Save OCTO Token'}
+                </button>
+              </div>
+            </form>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-slate-100">
+              <div className="lg:col-span-7 space-y-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    value={octoProductId}
+                    onChange={(e) => setOctoProductId(e.target.value)}
+                    placeholder="Product ID"
+                    className="px-2.5 py-2 rounded-[8px] border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:border-[#00388f]"
+                  />
+                  <input
+                    type="text"
+                    value={octoOptionId}
+                    onChange={(e) => setOctoOptionId(e.target.value)}
+                    placeholder="Option ID (opt)"
+                    className="px-2.5 py-2 rounded-[8px] border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:border-[#00388f]"
+                  />
+                  <input
+                    type="date"
+                    value={octoDateStart}
+                    onChange={(e) => setOctoDateStart(e.target.value)}
+                    className="px-2.5 py-2 rounded-[8px] border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:border-[#00388f]"
+                  />
+                  <input
+                    type="date"
+                    value={octoDateEnd}
+                    onChange={(e) => setOctoDateEnd(e.target.value)}
+                    className="px-2.5 py-2 rounded-[8px] border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:border-[#00388f]"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={isExecuting !== null}
+                    onClick={() =>
+                      void runOctoAction('octo_products', '/api/bokun/octo/products', {}, 'GET', '/octo/v1/products')
+                    }
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-[8px] border border-[#00388f]/30 bg-[#eef3fb] hover:bg-blue-100 disabled:opacity-50 text-xs font-semibold text-[#00388f] cursor-pointer whitespace-nowrap"
+                  >
+                    {isExecuting === 'octo_products' ? 'Loading...' : 'List OCTO Products'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExecuting !== null || !octoProductId.trim()}
+                    onClick={() =>
+                      void runOctoAction(
+                        'octo_availability',
+                        '/api/bokun/octo/availability',
+                        {
+                          productId: octoProductId.trim(),
+                          optionId: octoOptionId.trim() || undefined,
+                          localDateStart: octoDateStart,
+                          localDateEnd: octoDateEnd
+                        },
+                        'POST',
+                        '/octo/v1/availability'
+                      )
+                    }
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-[8px] bg-[#00388f] hover:bg-[#002a6e] disabled:opacity-50 text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+                  >
+                    {isExecuting === 'octo_availability' ? 'Checking...' : 'Check Availability'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 space-y-2.5">
+                <input
+                  type="text"
+                  value={octoBookingUuid}
+                  onChange={(e) => setOctoBookingUuid(e.target.value)}
+                  placeholder="OCTO Booking UUID (for confirm/cancel)"
+                  className="w-full px-2.5 py-2 rounded-[8px] border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:border-[#00388f]"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={isExecuting !== null || !octoBookingUuid.trim()}
+                    onClick={() => {
+                      const uuid = octoBookingUuid.trim();
+                      void runOctoAction(
+                        'octo_confirm',
+                        `/api/bokun/octo/bookings/${encodeURIComponent(uuid)}/confirm`,
+                        {},
+                        'POST',
+                        `/octo/v1/bookings/${uuid}/confirm`
+                      );
+                    }}
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-[8px] border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-xs font-semibold text-emerald-800 cursor-pointer whitespace-nowrap"
+                  >
+                    {isExecuting === 'octo_confirm' ? 'Confirming...' : 'Confirm Booking'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExecuting !== null || !octoBookingUuid.trim()}
+                    onClick={() => {
+                      const uuid = octoBookingUuid.trim();
+                      void runOctoAction(
+                        'octo_cancel',
+                        `/api/bokun/octo/bookings/${encodeURIComponent(uuid)}/cancel`,
+                        {},
+                        'POST',
+                        `/octo/v1/bookings/${uuid}/cancel`
+                      );
+                    }}
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-[8px] border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-xs font-semibold text-rose-800 cursor-pointer whitespace-nowrap"
+                  >
+                    {isExecuting === 'octo_cancel' ? 'Cancelling...' : 'Cancel Booking'}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* HTTP Status & Read-Only Response Panel */}

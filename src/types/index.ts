@@ -502,6 +502,9 @@ export interface OTAIntegration {
   autoSyncEnabled?: boolean;
   lastError?: string;
   webhookPath?: string;
+  octoConfigured?: boolean;
+  octoSource?: 'portal' | 'env' | 'none';
+  octoTokenPreview?: string | null;
 }
 
 export interface OtaHandshakeLogEntry {

@@ -179,6 +179,9 @@ const MainPortalLayout: React.FC = () => {
     currentRoute === 'why-us' ||
     currentRoute === 'contact' ||
     currentRoute === 'faqs' ||
+    currentRoute === 'privacy-policy' ||
+    currentRoute === 'terms-and-conditions' ||
+    currentRoute === 'return-policy' ||
     currentRoute.startsWith('page/');
 
   if (
