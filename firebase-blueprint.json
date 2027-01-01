@@ -1,0 +1,298 @@
+{
+  "entities": {
+    "AdminAccount": {
+      "title": "Admin Account",
+      "description": "Verified Super Admin account record granting database management access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin"]
+        },
+        "createdAt": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "object"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Travel Product",
+      "description": "Catalog tour, cruise, or experience persisted in Firestore including items imported from Bókun.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bokunProductId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "categoryType": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "listingType": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "fullOverview": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "heroImage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "gallery": {
+          "type": "array"
+        },
+        "packages": {
+          "type": "array"
+        },
+        "highlights": {
+          "type": "array"
+        },
+        "whatToBring": {
+          "type": "array"
+        },
+        "cancellationPolicy": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "title",
+        "shortDescription",
+        "fullOverview",
+        "location",
+        "duration",
+        "heroImage",
+        "packages",
+        "featured",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReservationRecord": {
+      "title": "Reservation Manifest Record",
+      "description": "Persisted booking and guest manifest entry imported from Bókun or created locally.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "otaBookingRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bokunBookingId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bokunProductId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "productId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "productTitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "packageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "packageName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "deck": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "timeSlot": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "paxAdult": {
+          "type": "number"
+        },
+        "paxKid": {
+          "type": "number"
+        },
+        "paxInfant": {
+          "type": "number"
+        },
+        "totalGuests": {
+          "type": "number"
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "hotelPickup": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "hotelDropoff": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "specialRequests": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "grossAmountAED": {
+          "type": "number"
+        },
+        "b2bDiscountAED": {
+          "type": "number"
+        },
+        "commissionAED": {
+          "type": "number"
+        },
+        "netAmountAED": {
+          "type": "number"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Paid Online", "B2B Credit Line", "Cash at Dock", "Refunded"]
+        },
+        "manifestStatus": {
+          "type": "string",
+          "enum": ["Confirmed", "Checked In", "No Show", "Completed", "Cancelled"]
+        },
+        "barcode": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bookingCreatedDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "channel",
+        "productId",
+        "productTitle",
+        "packageName",
+        "date",
+        "timeSlot",
+        "paxAdult",
+        "paxKid",
+        "paxInfant",
+        "totalGuests",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "grossAmountAED",
+        "b2bDiscountAED",
+        "commissionAED",
+        "netAmountAED",
+        "paymentStatus",
+        "manifestStatus",
+        "barcode",
+        "bookingCreatedDate",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Super Admin role registry documents keyed by Firebase Auth UID."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Travel products and excursions catalog, including items synced from Bókun."
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/ReservationRecord" },
+      "description": "Guest bookings and passenger manifest records, including bookings imported from Bókun."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Celeste Holidays LLC - B2B & Super Admin Travel Portal",
+  "description": "Enterprise B2B reservation portal and Super Admin operations platform for Celeste Holidays LLC Dubai: cruises, luxury yacht charters, city tours, holiday homes, OTA channel APIs, B2B partner document verification, inventory, and AI product studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

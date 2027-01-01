@@ -1,0 +1,267 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'owais.mohd11@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptStrList(data, key, maxSize) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxSize &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    function isValidAdminAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.email is string &&
+        data.email.size() > 0 &&
+        data.email.size() <= 160 &&
+        data.role == 'super_admin' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, productId) {
+      return data.keys().hasAll([
+          'id', 'category', 'title', 'shortDescription', 'fullOverview',
+          'location', 'duration', 'heroImage', 'packages', 'featured',
+          'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bokunProductId', 'category', 'categoryType', 'listingType',
+          'title', 'shortDescription', 'fullOverview', 'location', 'duration',
+          'heroImage', 'gallery', 'packages', 'highlights', 'whatToBring',
+          'cancellationPolicy', 'featured', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string &&
+        data.id == productId &&
+        isValidId(data.id) &&
+        isOptStr(data, 'bokunProductId', 64) &&
+        data.category is string &&
+        data.category.size() > 0 &&
+        data.category.size() <= 100 &&
+        isOptStr(data, 'categoryType', 100) &&
+        isOptStr(data, 'listingType', 40) &&
+        data.title is string &&
+        data.title.size() > 0 &&
+        data.title.size() <= 240 &&
+        data.shortDescription is string &&
+        data.shortDescription.size() <= 600 &&
+        data.fullOverview is string &&
+        data.fullOverview.size() <= 4000 &&
+        data.location is string &&
+        data.location.size() <= 200 &&
+        data.duration is string &&
+        data.duration.size() <= 100 &&
+        data.heroImage is string &&
+        data.heroImage.size() <= 1000 &&
+        isOptStrList(data, 'gallery', 10) &&
+        data.packages is list &&
+        data.packages.size() <= 20 &&
+        (data.packages.size() == 0 || data.packages[0] is map) &&
+        isOptStrList(data, 'highlights', 20) &&
+        isOptStrList(data, 'whatToBring', 20) &&
+        isOptStr(data, 'cancellationPolicy', 1000) &&
+        data.featured is bool &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReservationRecord(data, reservationId) {
+      return data.keys().hasAll([
+          'id', 'channel', 'productId', 'productTitle', 'packageName',
+          'date', 'timeSlot', 'paxAdult', 'paxKid', 'paxInfant', 'totalGuests',
+          'customerName', 'customerEmail', 'customerPhone',
+          'grossAmountAED', 'b2bDiscountAED', 'commissionAED', 'netAmountAED',
+          'paymentStatus', 'manifestStatus', 'barcode', 'bookingCreatedDate',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'otaBookingRef', 'bokunBookingId', 'bokunProductId', 'channel',
+          'productId', 'productTitle', 'packageId', 'packageName', 'deck',
+          'date', 'timeSlot', 'paxAdult', 'paxKid', 'paxInfant', 'totalGuests',
+          'customerName', 'customerEmail', 'customerPhone', 'hotelPickup',
+          'hotelDropoff', 'specialRequests', 'grossAmountAED', 'b2bDiscountAED',
+          'commissionAED', 'netAmountAED', 'paymentStatus', 'manifestStatus',
+          'barcode', 'bookingCreatedDate', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string &&
+        data.id == reservationId &&
+        isValidId(data.id) &&
+        isOptStr(data, 'otaBookingRef', 120) &&
+        isOptStr(data, 'bokunBookingId', 120) &&
+        isOptStr(data, 'bokunProductId', 64) &&
+        data.channel is string &&
+        data.channel.size() > 0 &&
+        data.channel.size() <= 120 &&
+        data.productId is string &&
+        data.productId.size() > 0 &&
+        data.productId.size() <= 128 &&
+        data.productTitle is string &&
+        data.productTitle.size() > 0 &&
+        data.productTitle.size() <= 240 &&
+        isOptStr(data, 'packageId', 128) &&
+        data.packageName is string &&
+        data.packageName.size() > 0 &&
+        data.packageName.size() <= 160 &&
+        isOptStr(data, 'deck', 60) &&
+        data.date is string &&
+        data.date.size() <= 20 &&
+        data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.timeSlot is string &&
+        data.timeSlot.size() <= 60 &&
+        data.paxAdult is number &&
+        data.paxAdult >= 0 &&
+        data.paxAdult <= 500 &&
+        data.paxKid is number &&
+        data.paxKid >= 0 &&
+        data.paxKid <= 500 &&
+        data.paxInfant is number &&
+        data.paxInfant >= 0 &&
+        data.paxInfant <= 500 &&
+        data.totalGuests is number &&
+        data.totalGuests >= 1 &&
+        data.totalGuests <= 1500 &&
+        data.customerName is string &&
+        data.customerName.size() > 0 &&
+        data.customerName.size() <= 200 &&
+        data.customerEmail is string &&
+        data.customerEmail.size() <= 200 &&
+        data.customerPhone is string &&
+        data.customerPhone.size() <= 80 &&
+        isOptStr(data, 'hotelPickup', 240) &&
+        isOptStr(data, 'hotelDropoff', 240) &&
+        isOptStr(data, 'specialRequests', 1000) &&
+        data.grossAmountAED is number &&
+        data.grossAmountAED >= 0 &&
+        data.b2bDiscountAED is number &&
+        data.b2bDiscountAED >= 0 &&
+        data.commissionAED is number &&
+        data.commissionAED >= 0 &&
+        data.netAmountAED is number &&
+        data.netAmountAED >= 0 &&
+        data.paymentStatus in ['Paid Online', 'B2B Credit Line', 'Cash at Dock', 'Refunded'] &&
+        data.manifestStatus in ['Confirmed', 'Checked In', 'No Show', 'Completed', 'Cancelled'] &&
+        data.barcode is string &&
+        data.barcode.size() <= 120 &&
+        data.bookingCreatedDate is string &&
+        data.bookingCreatedDate.size() <= 40 &&
+        data.ownerUid is string &&
+        data.ownerUid.size() > 0 &&
+        data.ownerUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isAdmin() &&
+        isValidAdminAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isAdmin() &&
+        isValidAdminAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (isAdmin() || existing().active == true);
+      allow list: if isAdmin() || resource.data.active == true;
+      allow create: if isValidId(productId) &&
+        isAdmin() &&
+        isValidProduct(incoming(), productId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) &&
+        isAdmin() &&
+        isValidProduct(incoming(), productId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'bokunProductId', 'category', 'categoryType', 'listingType',
+          'title', 'shortDescription', 'fullOverview', 'location', 'duration',
+          'heroImage', 'gallery', 'packages', 'highlights', 'whatToBring',
+          'cancellationPolicy', 'featured', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /reservations/{reservationId} {
+      allow get: if isValidId(reservationId) && (isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(reservationId) &&
+        isValidReservationRecord(incoming(), reservationId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          isVerifiedUser() &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().manifestStatus == 'Confirmed'
+        ));
+      allow update: if isValidId(reservationId) &&
+        isValidReservationRecord(incoming(), reservationId) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          isVerifiedUser() &&
+          existing().ownerUid == request.auth.uid &&
+          !(existing().manifestStatus in ['Cancelled', 'Completed']) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['manifestStatus', 'specialRequests', 'updatedAt']) &&
+          incoming().manifestStatus == 'Cancelled'
+        ));
+      allow delete: if isValidId(reservationId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,453 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@keyframes slideRight {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes muiFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slideRight {
+  animation: slideRight 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fadeIn {
+  animation: muiFadeIn 0.16s cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.mui-snackbar {
+  background-color: #21252b !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2), 0 1px 4px rgba(0, 0, 0, 0.12) !important;
+}
+
+.mui-snackbar * {
+  color: inherit;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: #0f172a;
+  background-color: #f8fafc;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* Base Body Modes */
+html.dark body, .dark body {
+  color: #f1f5f9;
+  background-color: #080d16;
+}
+
+html.light body, .light body {
+  color: #0f172a;
+  background-color: #f8fafc;
+}
+
+/* ========================================================
+   AUTHENTIC CELESTE MATERIAL DESIGN 3 (M3) DESIGN SYSTEM
+   Two-Color Material Theme:
+   Primary Royal Blue:       #0047b3
+   On-Primary:               #ffffff
+   Primary Container:        #e8f0fe
+   On-Primary Container:     #001d4d
+   Surface:                  #ffffff
+   Surface Container Low:    #f8fafc
+   Surface Container:        #f1f5f9
+   Surface Container High:   #e2e8f0
+   Outline:                  #cbd5e1
+   ======================================================== */
+
+:root {
+  --primary-blue: #0047b3;
+  --primary-blue-dark: #003b99;
+  --primary-blue-light: #e8f0fe;
+  --border-clean: #e2e8f0;
+
+  /* Material 3 Elevation Levels */
+  --md-sys-elevation-1: 0 1px 2px 0 rgba(15, 23, 42, 0.06), 0 1px 3px 1px rgba(15, 23, 42, 0.04);
+  --md-sys-elevation-2: 0 2px 6px 2px rgba(15, 23, 42, 0.06), 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --md-sys-elevation-3: 0 6px 16px 2px rgba(15, 23, 42, 0.08), 0 2px 6px 0 rgba(15, 23, 42, 0.05);
+  --md-sys-elevation-4: 0 8px 24px 4px rgba(15, 23, 42, 0.1), 0 4px 8px 0 rgba(15, 23, 42, 0.06);
+}
+
+.m3-elevation-1 { box-shadow: var(--md-sys-elevation-1); }
+.m3-elevation-2 { box-shadow: var(--md-sys-elevation-2); }
+.m3-elevation-3 { box-shadow: var(--md-sys-elevation-3); }
+.m3-elevation-4 { box-shadow: var(--md-sys-elevation-4); }
+
+.m3-state-layer {
+  position: relative;
+  overflow: hidden;
+}
+.m3-state-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.m3-state-layer:hover::after {
+  opacity: 0.08;
+}
+.m3-state-layer:active::after {
+  opacity: 0.16;
+}
+
+.light, html.light {
+  color-scheme: light;
+}
+
+.light body {
+  background-color: #f8fafc;
+  color: #1e293b;
+}
+
+/* 1. All structural cards and surfaces (excluding dark photography & hero banners) */
+.light .bg-slate-900:not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *),
+.light .bg-slate-950:not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *) {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #1e293b !important;
+}
+
+/* Secondary nested surfaces (inside cards / tables, excluding hero & dark photography overlays) */
+.light .bg-slate-950:not(button):not(a):not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *),
+.light .bg-slate-900\/50:not(button):not(a):not(.hero-banner *):not(.dark-surface *),
+.light .bg-slate-900\/60:not(button):not(a):not(.hero-banner *):not(.dark-surface *),
+.light .bg-slate-900\/65:not(button):not(a):not(.hero-banner *):not(.dark-surface *),
+.light .bg-slate-900\/80:not(button):not(a):not(.hero-banner *):not(.dark-surface *),
+.light .bg-slate-900\/95:not(button):not(a):not(.hero-banner *):not(.dark-surface *) {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Hairline dividers and borders */
+.light .border-slate-800:not(.hero-banner *):not(.dark-surface *),
+.light .border-slate-700:not(.hero-banner *):not(.dark-surface *),
+.light .border-slate-700\/80:not(.hero-banner *):not(.dark-surface *),
+.light .border-slate-800\/80:not(.hero-banner *):not(.dark-surface *),
+.light .border-slate-800\/60:not(.hero-banner *):not(.dark-surface *),
+.light .border-slate-900:not(.hero-banner *):not(.dark-surface *) {
+  border-color: #e2e8f0 !important;
+}
+
+/* 2. Headings and typography hierarchy */
+.light h1:not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *),
+.light h2:not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *),
+.light h3:not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *),
+.light h4:not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *),
+.light h5:not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *),
+.light h6:not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *) {
+  color: #0f172a !important;
+}
+
+/* In light mode, turn white text on legacy dark card containers into dark slate (excluding buttons, links, hero, and dark overlays) */
+.light .bg-slate-900:not(button):not(a):not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *) > .text-white:not(button):not(a),
+.light .bg-slate-950:not(button):not(a):not(.hero-banner):not(.hero-banner *):not(.dark-surface):not(.dark-surface *) > .text-white:not(button):not(a) {
+  color: #1e293b !important;
+}
+
+.light .text-slate-100:not(.hero-banner *):not(.dark-surface *),
+.light .text-slate-200:not(.hero-banner *):not(.dark-surface *) {
+  color: #1e293b !important;
+}
+
+.light .text-slate-300:not(.hero-banner *):not(.dark-surface *),
+.light .text-slate-400:not(.hero-banner *):not(.dark-surface *) {
+  color: #475569 !important;
+}
+
+.light .text-slate-500:not(.hero-banner *):not(.dark-surface *) {
+  color: #64748b !important;
+}
+
+/* 3. Neutralize all random rainbow accent colors to Royal Blue */
+.light .text-amber-300:not(.hero-banner *):not(.dark-surface *),
+.light .text-amber-400:not(.hero-banner *):not(.dark-surface *),
+.light .text-amber-500:not(.hero-banner *):not(.dark-surface *),
+.light .text-cyan-300:not(.hero-banner *):not(.dark-surface *),
+.light .text-cyan-400:not(.hero-banner *):not(.dark-surface *),
+.light .text-purple-400:not(.hero-banner *):not(.dark-surface *),
+.light .text-\[\#f58220\]:not(.hero-banner *):not(.dark-surface *) {
+  color: #0047b3 !important;
+}
+
+/* ========================================================
+   4. CRITICAL: PURE WHITE FONT ON ALL BLUE-COLORED BUTTONS
+   Applies universally to buttons and link buttons with royal blue
+   (#0047b3, #003b99, #003380), blue-*, indigo-* backgrounds,
+   including all nested spans, icons, and text nodes.
+   ======================================================== */
+button[class*="bg-[#0047b3]"],
+button[class*="bg-[#003b99]"],
+button[class*="bg-[#003380]"],
+button[class*="bg-[#002b66]"],
+button[class*="bg-blue-500"],
+button[class*="bg-blue-600"],
+button[class*="bg-blue-700"],
+button[class*="bg-blue-800"],
+button[class*="bg-indigo-600"],
+button[class*="bg-indigo-700"],
+a[class*="bg-[#0047b3]"],
+a[class*="bg-[#003b99]"],
+a[class*="bg-[#003380]"],
+a[class*="bg-[#002b66]"],
+a[class*="bg-blue-500"],
+a[class*="bg-blue-600"],
+a[class*="bg-blue-700"],
+a[class*="bg-blue-800"],
+a[class*="bg-indigo-600"],
+a[class*="bg-indigo-700"],
+.btn-primary,
+button.btn-primary,
+a.btn-primary {
+  background-color: #0047b3 !important;
+  color: #ffffff !important;
+  border-color: #0047b3 !important;
+}
+
+/* Force all child elements (spans, labels, svgs, icons) inside blue buttons to be crisp white */
+button[class*="bg-[#0047b3]"] *,
+button[class*="bg-[#003b99]"] *,
+button[class*="bg-[#003380]"] *,
+button[class*="bg-[#002b66]"] *,
+button[class*="bg-blue-500"] *,
+button[class*="bg-blue-600"] *,
+button[class*="bg-blue-700"] *,
+button[class*="bg-blue-800"] *,
+button[class*="bg-indigo-600"] *,
+button[class*="bg-indigo-700"] *,
+a[class*="bg-[#0047b3]"] *,
+a[class*="bg-[#003b99]"] *,
+a[class*="bg-[#003380]"] *,
+a[class*="bg-[#002b66]"] *,
+a[class*="bg-blue-500"] *,
+a[class*="bg-blue-600"] *,
+a[class*="bg-blue-700"] *,
+a[class*="bg-indigo-600"] *,
+a[class*="bg-indigo-700"] *,
+.btn-primary *,
+button.btn-primary *,
+a.btn-primary * {
+  color: #ffffff !important;
+  fill: currentColor;
+}
+
+/* Interactive hover & active states */
+button[class*="bg-[#0047b3]"]:hover,
+button[class*="bg-[#003b99]"]:hover,
+button[class*="bg-[#0047b3]"]:focus,
+button[class*="bg-[#0047b3]"]:active,
+button[class*="bg-blue-600"]:hover,
+button[class*="bg-indigo-600"]:hover,
+a[class*="bg-[#0047b3]"]:hover,
+a[class*="bg-[#003b99]"]:hover,
+a[class*="bg-[#0047b3]"]:focus,
+a[class*="bg-[#0047b3]"]:active,
+a[class*="bg-blue-600"]:hover,
+a[class*="bg-indigo-600"]:hover {
+  background-color: #003b99 !important;
+  color: #ffffff !important;
+}
+
+button[class*="bg-[#0047b3]"]:hover *,
+button[class*="bg-[#003b99]"]:hover *,
+button[class*="bg-[#0047b3]"]:focus *,
+button[class*="bg-[#0047b3]"]:active *,
+button[class*="bg-blue-600"]:hover *,
+button[class*="bg-indigo-600"]:hover *,
+a[class*="bg-[#0047b3]"]:hover *,
+a[class*="bg-[#003b99]"]:hover *,
+a[class*="bg-[#0047b3]"]:focus *,
+a[class*="bg-[#0047b3]"]:active *,
+a[class*="bg-blue-600"]:hover *,
+a[class*="bg-indigo-600"]:hover * {
+  color: #ffffff !important;
+  fill: currentColor;
+}
+
+/* Buttons that turn blue on hover */
+button[class*="hover:bg-[#0047b3]"]:hover,
+button[class*="hover:bg-[#003b99]"]:hover,
+a[class*="hover:bg-[#0047b3]"]:hover,
+a[class*="hover:bg-[#003b99]"]:hover {
+  color: #ffffff !important;
+}
+
+button[class*="hover:bg-[#0047b3]"]:hover *,
+button[class*="hover:bg-[#003b99]"]:hover *,
+a[class*="hover:bg-[#0047b3]"]:hover *,
+a[class*="hover:bg-[#003b99]"]:hover * {
+  color: #ffffff !important;
+  fill: currentColor;
+}
+
+/* 5. Secondary Buttons: Crisp White with Hairline Border (excluding hero & dark photography overlays) */
+.light button[class*="bg-slate-950"]:not(.hero-banner *):not(.dark-surface *),
+.light button[class*="bg-slate-900"]:not(.hero-banner *):not(.dark-surface *),
+.light button[class*="bg-slate-800"]:not(.hero-banner *):not(.dark-surface *) {
+  background-color: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+.light button[class*="bg-slate-950"]:not(.hero-banner *):not(.dark-surface *):hover,
+.light button[class*="bg-slate-900"]:not(.hero-banner *):not(.dark-surface *):hover,
+.light button[class*="bg-slate-800"]:not(.hero-banner *):not(.dark-surface *):hover {
+  background-color: #f8fafc !important;
+  color: #0047b3 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.light button[class*="bg-slate-950"]:not(.hero-banner *):not(.dark-surface *) *,
+.light button[class*="bg-slate-900"]:not(.hero-banner *):not(.dark-surface *) *,
+.light button[class*="bg-slate-800"]:not(.hero-banner *):not(.dark-surface *) * {
+  color: inherit !important;
+}
+
+/* 6. Pill badges & tags: subtle soft blue or clean slate */
+.light span[class*="bg-cyan-"],
+.light span[class*="bg-amber-"],
+.light span[class*="bg-purple-"] {
+  background-color: #eff6ff !important;
+  color: #0047b3 !important;
+  border-color: #bfdbfe !important;
+}
+
+/* 7. Tables */
+.light table {
+  background-color: #ffffff !important;
+}
+
+.light thead tr,
+.light thead th {
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  border-color: #e2e8f0 !important;
+  font-weight: 600 !important;
+}
+
+.light tbody tr {
+  border-color: #f1f5f9 !important;
+}
+
+.light tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+.light tbody td {
+  color: #1e293b !important;
+  border-color: #f1f5f9 !important;
+}
+
+/* 8. Modals & Dialogs */
+.light .fixed .bg-slate-900,
+.light .fixed .bg-slate-950 {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* 9. Light Mode Form Elements */
+.light input:not([type="checkbox"]):not([type="radio"]),
+.light select,
+.light textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+.light input:focus,
+.light select:focus,
+.light textarea:focus {
+  border-color: #0047b3 !important;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(0, 71, 179, 0.15) !important;
+}
+
+.light input::placeholder,
+.light textarea::placeholder {
+  color: #94a3b8;
+}
+
+/* Typography Headings & Semantic Pairs */
+h1, h2, h3, h4, h5, h6, .font-display {
+  font-family: var(--font-display);
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.font-mono, code, pre {
+  font-family: var(--font-mono);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
+
+@media print {
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
